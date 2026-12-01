@@ -32,7 +32,12 @@ This is unofficial and uses undocumented endpoints, so Mercadona can change them
 
 **Prompt:** `weekly_basket` rebuilds your usual shop from history, asks for your OK, then fills the cart.
 
-**Photos:** products, cart lines, order lines, history rows and regulars include a `thumbnail` URL, and `get_product` adds larger `photos`. The server tells the agent to show them as markdown images, so the agent's own replies work as the shop's product list.
+**Product cards:** chat apps don't show outside images in the agent's replies, so the server attaches a small display-only view to product, cart and order results ([MCP Apps](https://modelcontextprotocol.io/extensions/apps), rendered inline by Claude and ChatGPT). It shows:
+- **Search results, categories, regulars and history:** photo cards with price, size and price per kilo.
+- **The cart and orders:** a two-column list grouped by shop section, with a highlight on what the last request changed and the total.
+- **A product page:** photos, price, allergens and similar products.
+
+The view has no buttons that change anything: you still ask the agent, and the agent still does the talking. Its text results carry the same data without image links, which keeps them short. In clients without MCP Apps, such as Claude Code, you get the text only. `test/cards-harness.mjs` previews the cards locally.
 
 ## Tested
 

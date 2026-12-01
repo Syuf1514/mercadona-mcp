@@ -14,12 +14,22 @@ import {
   setPostalCode,
 } from "./api.js";
 import { getIndex, searchProducts } from "./catalog.js";
-import { compactCart, compactOrder, compactOrderLine, compactProduct, localTime, productDetail, prune } from "./format.js";
+import { compactCart, compactOrder, compactOrderLine, compactProduct, localTime, productDetail, prune, stripForModel } from "./format.js";
+import { CARDS_META, card, cartCards, gridCards, orderCards, productCards, registerCards } from "./cards.js";
 
 const READ = { readOnlyHint: true, openWorldHint: true };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
 
+const CARDS = Symbol("cards");
+/** A result that also gets product cards (photos) in apps that support MCP Apps. The model gets `data` without image URLs. */
+const withCards = (data, cards) => ({ [CARDS]: cards, data });
+const cartResult = (r) => withCards(r, cartCards(r.cart || {}, { changed: r.changed, rejected: r.not_accepted_by_shop }));
+const UI = CARDS_META;
+
 function ok(data) {
+  if (data && data[CARDS]) {
+    return { content: [{ type: "text", text: JSON.stringify(stripForModel(data.data), null, 1) }], structuredContent: data[CARDS] };
+  }
   return { content: [{ type: "text", text: typeof data === "string" ? data : JSON.stringify(data, null, 1) }] };
 }
 function fail(e) {
@@ -119,8 +129,8 @@ export function buildServer({ remote = false } = {}) {
           ? "Account tools (cart, orders, lists) need the server's Mercadona session: if mercadona_status says not logged in, the owner must log in on the server machine (`mercadona-mcp login` or import-session). "
           : "Account tools (cart, orders, lists) need a login: call mercadona_status first; if not logged in, call mercadona_login, which opens a browser " +
             "window for the user to sign in themselves. ") +
-        "Products, cart lines and order lines carry a `thumbnail` photo URL (get_product also has larger `photos`): when you show products, " +
-        "include the photo as a markdown image, e.g. ![name](thumbnail), and the price, so the chat reads like the shop. " +
+        "In apps that support MCP Apps (Claude, ChatGPT), product, cart and order results are shown to the user as photo cards with prices and totals, " +
+        "so don't repeat every item or add images yourself: summarize, group, and point out what matters (deals, missing items, what's due). " +
         "These tools never place or pay for orders: when the basket is ready, tell the user to review it " +
         "and check out at https://tienda.mercadona.es. Before changing the cart in bulk, briefly tell the user what you will add.",
     }
@@ -235,14 +245,16 @@ export function buildServer({ remote = false } = {}) {
       description: "List all products in a sub-category (use ids from list_categories, e.g. 112 = 'Aceite, vinagre y sal'), grouped by shelf.",
       inputSchema: { category_id: z.number().int() },
       annotations: READ,
+      _meta: UI,
     },
     wrap(async ({ category_id }) => {
       const c = await publicRequest("GET", `/categories/${category_id}/`);
-      return {
-        id: c.id,
-        name: c.name,
-        shelves: (c.categories || []).map((s) => ({ name: s.name, products: (s.products || []).map(compactProduct) })),
-      };
+      const shelves = (c.categories || []).map((s) => ({ name: s.name, products: (s.products || []).map(compactProduct) }));
+      const count = shelves.reduce((n, s) => n + s.products.length, 0);
+      return withCards(
+        { id: c.id, name: c.name, shelves },
+        gridCards({ title: c.name, subtitle: `${count} products`, groups: shelves.map((s) => ({ name: s.name, items: s.products.map((p) => card(p)) })) })
+      );
     })
   );
 
@@ -260,8 +272,13 @@ export function buildServer({ remote = false } = {}) {
         max_price: z.number().optional().describe("Only products with unit price ≤ this (EUR)"),
       },
       annotations: READ,
+      _meta: UI,
     },
-    wrap(({ query, limit, category, max_price }) => searchProducts(query, { limit, category, maxPrice: max_price }))
+    wrap(async ({ query, limit, category, max_price }) => {
+      const r = await searchProducts(query, { limit, category, maxPrice: max_price });
+      const shown = r.results.length < r.total_matches ? ` · showing ${r.results.length}` : "";
+      return withCards(r, gridCards({ title: `“${query}”`, subtitle: `${r.total_matches} matches${shown}`, items: r.results.map((p) => card(p)) }));
+    })
   );
 
   server.registerTool(
@@ -280,6 +297,7 @@ export function buildServer({ remote = false } = {}) {
       description: "Full details for a product: price, size, ingredients, allergens, origin, storage. Optionally similar products.",
       inputSchema: { product_id: z.union([z.string(), z.number()]).transform(String), include_similar: z.boolean().default(false) },
       annotations: READ,
+      _meta: UI,
     },
     wrap(async ({ product_id, include_similar }) => {
       const p = await publicRequest("GET", `/products/${product_id}/`);
@@ -290,7 +308,7 @@ export function buildServer({ remote = false } = {}) {
           out.similar = (s.results || s || []).map(compactProduct);
         } catch {}
       }
-      return out;
+      return withCards(out, productCards(out));
     })
   );
 
@@ -299,8 +317,11 @@ export function buildServer({ remote = false } = {}) {
 
   server.registerTool(
     "get_cart",
-    { title: "Get cart", description: "Show the current online cart with quantities and an estimated total.", inputSchema: {}, annotations: READ },
-    wrap(async () => compactCart(await fetchCart()))
+    { title: "Get cart", description: "Show the current online cart with quantities and an estimated total.", inputSchema: {}, annotations: READ, _meta: UI },
+    wrap(async () => {
+      const cart = compactCart(await fetchCart());
+      return withCards(cart, cartCards(cart));
+    })
   );
 
   server.registerTool(
@@ -322,8 +343,9 @@ export function buildServer({ remote = false } = {}) {
           .min(1),
       },
       annotations: WRITE,
+      _meta: UI,
     },
-    wrap(({ items }) => applyCartChanges(items))
+    wrap(async ({ items }) => cartResult(await applyCartChanges(items)))
   );
 
   server.registerTool(
@@ -333,8 +355,9 @@ export function buildServer({ remote = false } = {}) {
       description: "Remove the given products from the cart entirely.",
       inputSchema: { product_ids: z.array(z.string()).min(1) },
       annotations: { ...WRITE, destructiveHint: true },
+      _meta: UI,
     },
-    wrap(({ product_ids }) => applyCartChanges(product_ids.map((id) => ({ product_id: id, quantity: 0, mode: "set" }))))
+    wrap(async ({ product_ids }) => cartResult(await applyCartChanges(product_ids.map((id) => ({ product_id: id, quantity: 0, mode: "set" })))))
   );
 
   server.registerTool(
@@ -344,12 +367,13 @@ export function buildServer({ remote = false } = {}) {
       description: "Remove everything from the cart. Requires confirm=true; ask the user first.",
       inputSchema: { confirm: z.literal(true) },
       annotations: { ...WRITE, destructiveHint: true },
+      _meta: UI,
     },
     wrap(async () => {
       const cart = await fetchCart();
       const ids = (cart.lines || []).map((l) => String(l.product?.id ?? l.product_id));
-      if (!ids.length) return { cart: compactCart(cart) };
-      return applyCartChanges(ids.map((id) => ({ product_id: id, quantity: 0, mode: "set" })));
+      if (!ids.length) return cartResult({ cart: compactCart(cart) });
+      return cartResult(await applyCartChanges(ids.map((id) => ({ product_id: id, quantity: 0, mode: "set" }))));
     })
   );
 
@@ -376,11 +400,13 @@ export function buildServer({ remote = false } = {}) {
       description: "Details of one online order including every product line (ordered vs. prepared quantity, price paid).",
       inputSchema: { order_id: z.union([z.string(), z.number()]).transform(String) },
       annotations: READ,
+      _meta: UI,
     },
     wrap(async ({ order_id }) => {
       const o = await authRequest("GET", `/customers/{uuid}/orders/${order_id}/`);
       const lines = await orderLines(order_id);
-      return { ...compactOrder(o), lines: lines.map(compactOrderLine) };
+      const order = { ...compactOrder(o), lines: lines.map(compactOrderLine) };
+      return withCards(order, orderCards(order));
     })
   );
 
@@ -393,6 +419,7 @@ export function buildServer({ remote = false } = {}) {
         "and spend per order. Great for 'what do I usually buy?' and for rebuilding a usual basket.",
       inputSchema: { max_orders: z.number().int().min(1).max(60).default(15), top: z.number().int().min(1).max(300).default(60) },
       annotations: READ,
+      _meta: UI,
     },
     wrap(async ({ max_orders, top }) => {
       const orders = await allPages("/customers/{uuid}/orders/", { max: max_orders });
@@ -416,6 +443,8 @@ export function buildServer({ remote = false } = {}) {
           s.last_bought ??= co.delivery_date;
           s.last_unit_price ??= l.unit_price;
           s.thumbnail ??= l.thumbnail;
+          s.size ??= l.size;
+          s.url ??= l.url;
           stats.set(l.product_id, s);
         }
       }
@@ -423,7 +452,23 @@ export function buildServer({ remote = false } = {}) {
       const products = [...stats.values()]
         .map((s) => ({ ...s, total_quantity: +s.total_quantity.toFixed(3), typical_quantity: +(s.total_quantity / s.orders).toFixed(2), frequency: `${s.orders}/${n} orders` }))
         .sort((a, b) => b.orders - a.orders || b.total_quantity - a.total_quantity);
-      return { orders_analyzed: perOrder.length, orders: perOrder, distinct_products: products.length, products: products.slice(0, top) };
+      const result = { orders_analyzed: perOrder.length, orders: perOrder, distinct_products: products.length, products: products.slice(0, top) };
+      return withCards(
+        result,
+        gridCards({
+          title: "What you usually buy",
+          subtitle: `From your last ${perOrder.length} orders · badge: orders it was in`,
+          items: result.products.map((s) =>
+            card(
+              { ...s, price: s.last_unit_price },
+              {
+                badge: `${s.orders}/${perOrder.length}`,
+                extra: [`usually ${(Math.round(s.typical_quantity * 2) / 2).toLocaleString("es-ES")}`, s.last_bought && `last ${s.last_bought.slice(8, 10)}/${s.last_bought.slice(5, 7)}`].filter(Boolean).join(" · "),
+              }
+            )
+          ),
+        })
+      );
     })
   );
 
@@ -434,6 +479,7 @@ export function buildServer({ remote = false } = {}) {
       description: "Add every product from a past order to the cart (with the same quantities). Use list_orders to find the id.",
       inputSchema: { order_id: z.union([z.string(), z.number()]).transform(String), exclude_product_ids: z.array(z.string()).default([]) },
       annotations: WRITE,
+      _meta: UI,
     },
     wrap(async ({ order_id, exclude_product_ids }) => {
       const r = await authRequest("GET", `/customers/{uuid}/orders/${order_id}/repeat/`);
@@ -441,7 +487,7 @@ export function buildServer({ remote = false } = {}) {
       const items = (r.results || [])
         .map((l) => ({ product_id: String(l.product_id ?? l.product?.id), quantity: Number(l.quantity || 1), mode: "add" }))
         .filter((l) => l.product_id && !skip.has(l.product_id));
-      return applyCartChanges(items, "RO");
+      return cartResult(await applyCartChanges(items, "RO"));
     })
   );
 
@@ -465,10 +511,21 @@ export function buildServer({ remote = false } = {}) {
       description: "Mercadona's own 'Mis habituales' list: products this customer buys regularly, with the shop's recommended quantity.",
       inputSchema: {},
       annotations: READ,
+      _meta: UI,
     },
     wrap(async () => {
       const r = await authRequest("GET", "/customers/{uuid}/recommendations/myregulars/");
-      return (Array.isArray(r) ? r : r.results || []).map((x) => ({ ...compactProduct(x.product), recommended_quantity: x.recommended_quantity }));
+      const list = (Array.isArray(r) ? r : r.results || []).map((x) => ({ ...compactProduct(x.product), recommended_quantity: x.recommended_quantity }));
+      const sections = new Map(); // section name -> cards, in the order Mercadona lists the regulars
+      for (const p of list) {
+        const name = p.section || "Other";
+        if (!sections.has(name)) sections.set(name, []);
+        sections.get(name).push(card(p, { badge: p.recommended_quantity ? `×${p.recommended_quantity}` : undefined }));
+      }
+      return withCards(
+        list,
+        gridCards({ title: "My regulars", subtitle: `${list.length} products you buy regularly · badge: suggested quantity`, groups: [...sections].map(([name, items]) => ({ name, items })) })
+      );
     })
   );
 
@@ -479,6 +536,7 @@ export function buildServer({ remote = false } = {}) {
       description: "Add products from 'my regulars' to the cart with Mercadona's recommended quantity (or all of them if product_ids is omitted — ask first, the list can be long).",
       inputSchema: { product_ids: z.array(z.string()).optional() },
       annotations: WRITE,
+      _meta: UI,
     },
     wrap(async ({ product_ids }) => {
       const r = await authRequest("GET", "/customers/{uuid}/recommendations/myregulars/");
@@ -486,7 +544,7 @@ export function buildServer({ remote = false } = {}) {
       const items = (Array.isArray(r) ? r : r.results || [])
         .filter((x) => !want || want.has(String(x.product.id)))
         .map((x) => ({ product_id: String(x.product.id), quantity: Number(x.recommended_quantity || 1), mode: "add" }));
-      return applyCartChanges(items, "MR");
+      return cartResult(await applyCartChanges(items, "MR"));
     })
   );
 
@@ -501,10 +559,11 @@ export function buildServer({ remote = false } = {}) {
 
   server.registerTool(
     "get_shopping_list",
-    { title: "Shopping list", description: "Products in one shopping list.", inputSchema: { list_id: z.string() }, annotations: READ },
+    { title: "Shopping list", description: "Products in one shopping list.", inputSchema: { list_id: z.string() }, annotations: READ, _meta: UI },
     wrap(async ({ list_id }) => {
       const l = await authRequest("GET", `/customers/{uuid}/shopping-lists/${list_id}/`);
-      return { id: l.id, name: l.name, products: (l.products || []).map((p) => (p.display_name ? compactProduct(p) : prune(p))) };
+      const out = { id: l.id, name: l.name, products: (l.products || []).map((p) => (p.display_name ? compactProduct(p) : prune(p))) };
+      return withCards(out, gridCards({ title: l.name, subtitle: `Shopping list · ${out.products.length} products`, items: out.products.filter((p) => p.name).map((p) => card(p)) }));
     })
   );
 
@@ -545,6 +604,7 @@ export function buildServer({ remote = false } = {}) {
       description: "Add all products of a shopping list to the cart (quantity from the list, default 1).",
       inputSchema: { list_id: z.string() },
       annotations: WRITE,
+      _meta: UI,
     },
     wrap(async ({ list_id }) => {
       const l = await authRequest("GET", `/customers/{uuid}/shopping-lists/${list_id}/`);
@@ -554,7 +614,7 @@ export function buildServer({ remote = false } = {}) {
         mode: "add",
       }));
       if (!items.length) return { message: "List is empty", list: prune(l) };
-      return applyCartChanges(items, "SL");
+      return cartResult(await applyCartChanges(items, "SL"));
     })
   );
 
@@ -616,6 +676,8 @@ export function buildServer({ remote = false } = {}) {
       return { address_id: id, timezone: "Europe/Madrid", available_slots_by_day: days };
     })
   );
+
+  registerCards(server);
 
   // ----- prompt -----
 

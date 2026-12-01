@@ -18,6 +18,15 @@ export function compactPrice(pi = {}) {
   return dropEmpty(out);
 }
 
+/** Top-level shop section ("Fruta y verdura"); remembers the site's own section order for grouping. */
+export const SECTION_ORDER = new Map();
+function sectionOf(p) {
+  const c = (p.categories || [])[0];
+  if (!c?.name) return undefined;
+  if (c.order != null) SECTION_ORDER.set(c.name, c.order);
+  return c.name;
+}
+
 export function compactProduct(p) {
   if (!p) return p;
   return dropEmpty({
@@ -31,6 +40,7 @@ export function compactProduct(p) {
     limit: p.limit && p.limit < 999 ? p.limit : undefined,
     age_check: p.badges?.requires_age_check || undefined,
     url: p.share_url || (p.id && p.slug ? `https://tienda.mercadona.es/product/${p.id}/${p.slug}` : undefined),
+    section: sectionOf(p),
     thumbnail: p.thumbnail || undefined,
 
   });
@@ -74,6 +84,8 @@ export function compactCart(cart) {
       unavailable: l.product?.published === false || undefined,
       size: prod?.size,
       reference_price: prod?.reference_price,
+      section: prod?.section,
+      url: prod?.url,
       thumbnail: prod?.thumbnail,
     });
   });
@@ -131,6 +143,9 @@ export function compactOrderLine(l) {
     result: l.preparation_result ?? undefined,
     paid: l.total_prepared_price ?? undefined,
     unit_price: l.original_price_instructions?.unit_price ?? prod?.price,
+    size: prod?.size,
+    section: prod?.section,
+    url: prod?.url,
     thumbnail: prod?.thumbnail,
   });
 }
@@ -157,3 +172,15 @@ export function dropEmpty(o) {
   return o;
 }
 
+
+const MODEL_HIDDEN = new Set(["thumbnail", "photos"]);
+/** Copy of a payload without image URLs: the cards show the photos, the model doesn't need them. */
+export function stripForModel(x) {
+  if (Array.isArray(x)) return x.map(stripForModel);
+  if (x && typeof x === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(x)) if (!MODEL_HIDDEN.has(k)) out[k] = stripForModel(v);
+    return out;
+  }
+  return x;
+}

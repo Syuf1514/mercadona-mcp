@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercadona</title>
+<style>
+:root{--m-fg:#1d1d1b;--m-fg2:#6b6b66;--m-fg3:#8f8f88;--m-line:#e6e5df;--m-card:#f6f5f1;--m-hl:#e7f4ec;--m-accent:#0a7d52;--m-deal:#c0392b}
+:root[data-theme=dark]{--m-fg:#f0efe9;--m-fg2:#a9a8a0;--m-fg3:#85847d;--m-line:#3a3a36;--m-card:#2a2a27;--m-hl:#1f3a2d;--m-accent:#52c48f;--m-deal:#ff8f80}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--m-fg:#f0efe9;--m-fg2:#a9a8a0;--m-fg3:#85847d;--m-line:#3a3a36;--m-card:#2a2a27;--m-hl:#1f3a2d;--m-accent:#52c48f;--m-deal:#ff8f80}}
+:root{--fg:var(--color-text-primary,var(--m-fg));--fg2:var(--color-text-secondary,var(--m-fg2));--fg3:var(--color-text-tertiary,var(--m-fg3));--line:var(--color-border-primary,var(--m-line));--card:var(--color-background-secondary,var(--m-card));--hl:var(--m-hl);--accent:var(--m-accent);--deal:var(--m-deal)}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:transparent}
+body{color:var(--fg);font:14px/1.4 var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:inherit}
+#root{padding:2px 2px 6px}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:10px}
+.hd h1{font-size:16px;font-weight:600;margin:0;line-height:1.25}
+.hd .sub{color:var(--fg2);font-size:12.5px;margin-top:2px}
+.tot{text-align:right;flex:none}
+.tot b{display:block;font-size:22px;font-weight:650;line-height:1.1;color:var(--accent)}
+.tot span{font-size:11.5px;color:var(--fg3)}
+.note{font-size:12.5px;color:var(--fg2);background:var(--card);border-radius:8px;padding:7px 10px;margin:0 0 8px}
+.sec{display:flex;align-items:baseline;gap:8px;margin:14px 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg2)}
+.sec span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--fg3)}
+.cols{column-width:290px;column-gap:22px}
+.cols .grp{break-inside:auto}
+.cols .sec{break-after:avoid}
+.cols .grp:first-child .sec{margin-top:2px}
+.tile{display:block;background:#fff;border-radius:8px;overflow:hidden;position:relative;flex:none}
+.tile img{display:block;width:100%;height:100%;object-fit:contain}
+.tile.none{background:#ecebe6}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 6px;margin:0 -6px;border-radius:8px;width:calc(100% + 12px);break-inside:avoid;position:relative}
+.row + .row::before{content:"";position:absolute;left:60px;right:6px;top:0;border-top:1px solid var(--line)}
+.row > span:nth-child(2){display:block;min-width:0}
+.row .tile{width:44px;height:44px;border:1px solid var(--line)}
+.row .nm{font-size:13.5px;display:block;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.row .mt{display:block;font-size:12px;color:var(--fg2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .lt{font-weight:600;font-size:14px;text-align:right;white-space:nowrap}
+.row .lt small{display:block;font-weight:400;font-size:11px;color:var(--fg3)}
+.row.hl{background:var(--hl)}
+.row.off{opacity:.55}
+.row:hover .nm,.card:hover .nm{text-decoration:underline;text-underline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.card{display:flex;flex-direction:column;gap:2px;background:var(--card);border-radius:12px;padding:7px 7px 9px;position:relative;min-width:0}
+.card .tile{width:100%;aspect-ratio:1;margin-bottom:5px}
+.badge{position:absolute;top:12px;left:12px;z-index:1;background:var(--accent);color:#fff;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px}
+:root[data-theme=dark] .badge{color:#0d2a1d}
+.pr{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.pr b{font-size:15px;font-weight:650}
+.pr.deal b{color:var(--deal)}
+.pr s{font-size:11.5px;color:var(--fg3)}
+.card .nm{font-size:12.5px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.6em}
+.card .mt{font-size:11.5px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ex{font-size:11.5px;color:var(--accent);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.off{opacity:.55}
+.tag{display:inline-block;font-size:10.5px;font-weight:600;color:var(--deal);margin-left:4px}
+.more{display:block;margin:10px auto 0;font-size:12.5px;color:var(--fg2);border:1px solid var(--line);border-radius:99px;padding:5px 14px}
+.more:hover{color:var(--fg)}
+.pp{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:560px){.pp{grid-template-columns:minmax(0,4fr) minmax(0,5fr)}}
+.pp .tile.big{width:100%;aspect-ratio:1;border:1px solid var(--line);border-radius:12px}
+.thumbs{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
+.thumbs button{width:52px;height:52px;flex:none;border-radius:8px;overflow:hidden;background:#fff;border:2px solid transparent}
+.thumbs button.on{border-color:var(--accent)}
+.thumbs img{width:100%;height:100%;object-fit:contain;display:block}
+.pp h1{font-size:18px;font-weight:600;margin:0 0 2px;line-height:1.25}
+.pp .sub{color:var(--fg2);font-size:13px}
+.pp .pr{margin:12px 0 2px}
+.pp .pr b{font-size:24px}
+.pp .mt{color:var(--fg2);font-size:13px}
+.facts{margin-top:14px;font-size:13px;color:var(--fg2);display:flex;flex-direction:column;gap:8px}
+.facts b{color:var(--fg);font-weight:600}
+.facts strong{color:var(--fg)}
+.link{display:inline-block;margin-top:14px;color:var(--accent);font-weight:600;font-size:13px}
+.foot{margin-top:10px;font-size:11.5px;color:var(--fg3)}
+.empty{padding:18px 0;color:var(--fg2);text-align:center}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+"use strict";
+const IMG = "https://prod-mercadona.imgix.net/images/";
+const FIRST = 12;
+const OA = window.openai;
+let data = null;
+const open = new Set();
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// shop texts (allergens) carry a little HTML: keep bold only
+const rich = (s) => esc(s).replace(/&lt;(\/?)(strong|b)&gt;/gi, "<$1strong>").replace(/&lt;br\s*\/?&gt;/gi, " ");
+const eur = (v) => (v == null || v === "" || isNaN(Number(v)) ? "" : Number(v).toLocaleString("es-ES", { style: "currency", currency: "EUR" }));
+const num = (v) => Number(v).toLocaleString("es-ES", { maximumFractionDigits: 3 });
+const src = (h, px) => (!h ? "" : /^https?:/.test(h) ? h : `${IMG}${h}?fit=crop&h=${px}&w=${px}`);
+const tile = (h, alt, px, cls = "") =>
+  `<span class="tile ${cls}${h ? "" : " none"}">${h ? `<img src="${esc(src(h, px))}" srcset="${esc(src(h, px * 2))} 2x" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.remove()">` : ""}</span>`;
+const price = (c) => `${eur(c.price)}${c.per_kg ? "/kg" : ""}`;
+
+function row(c) {
+  const qty = c.qty != null ? `${num(c.qty)}${c.per_kg ? " kg" : ""} × ${price(c)}` : price(c);
+  const meta = [qty, c.size].filter(Boolean).join(" · ");
+  return `<button class="row${c.hl ? " hl" : ""}${c.off ? " off" : ""}" data-url="${esc(c.url || "")}" title="${esc(c.name)}">
+    ${tile(c.img, c.name, 96)}
+    <span><span class="nm">${esc(c.name)}${c.off ? `<span class="tag">Not available</span>` : ""}</span><span class="mt">${esc(meta)}${c.note ? ` · ${esc(c.note)}` : ""}</span></span>
+    <span class="lt">${eur(c.line_total ?? c.price)}</span>
+  </button>`;
+}
+function card(c) {
+  const deal = c.was != null;
+  return `<button class="card${c.off ? " off" : ""}" data-url="${esc(c.url || "")}" title="${esc(c.name)}">
+    ${c.badge || c.qty ? `<span class="badge">${esc(c.badge || `×${num(c.qty)}`)}</span>` : ""}
+    ${tile(c.img, c.name, 240)}
+    <span class="pr${deal ? " deal" : ""}"><b>${price(c)}</b>${deal ? `<s>${eur(c.was)}</s>` : ""}</span>
+    <span class="nm">${esc(c.name)}</span>
+    <span class="mt">${esc([c.size, c.ref].filter(Boolean).join(" · ")) || "&nbsp;"}</span>
+    ${c.off ? `<span class="tag" style="margin:0">Not available</span>` : c.extra ? `<span class="ex">${esc(c.extra)}</span>` : ""}
+  </button>`;
+}
+
+function header(d) {
+  if (!d.title && d.total == null) return "";
+  return `<div class="hd"><div><h1>${esc(d.title || "")}</h1>${d.subtitle ? `<div class="sub">${esc(d.subtitle)}</div>` : ""}</div>
+    ${d.total != null ? `<div class="tot"><b>${eur(d.total)}</b><span>total</span></div>` : ""}</div>
+    ${(d.notes || []).map((n) => `<p class="note">${esc(n)}</p>`).join("")}`;
+}
+function groups(d, kind) {
+  const gs = (d.groups || []).filter((g) => g.items && g.items.length);
+  const multi = gs.length > 1 || (gs[0] && gs[0].name);
+  return gs
+    .map((g, i) => {
+      const all = kind === "rows" || open.has(i) || g.items.length <= FIRST + 3;
+      const shown = all ? g.items : g.items.slice(0, FIRST);
+      const head = multi && g.name ? `<div class="sec">${esc(g.name)}<span>${g.items.length}</span></div>` : "";
+      if (kind === "rows") return `<div class="grp">${head}${shown.map(row).join("")}</div>`;
+      const more = shown.length < g.items.length ? `<button class="more" data-more="${i}">Show all ${g.items.length}</button>` : "";
+      return `${head}<div class="grid">${shown.map(card).join("")}</div>${more}`;
+    })
+    .join("");
+}
+function product(d) {
+  const p = d.product || {};
+  const photos = (p.photos && p.photos.length ? p.photos : [p.img]).filter(Boolean);
+  const deal = p.was != null;
+  return `<div class="pp">
+    <div>${tile(photos[0], p.name, 480, "big")}
+      ${photos.length > 1 ? `<div class="thumbs">${photos.map((h, i) => `<button class="${i ? "" : "on"}" data-photo="${esc(h)}" aria-label="Photo ${i + 1}"><img src="${esc(src(h, 104))}" alt=""></button>`).join("")}</div>` : ""}
+    </div>
+    <div>
+      <h1>${esc(p.name)}</h1>
+      <div class="sub">${esc([p.brand, p.packaging, p.section].filter(Boolean).join(" · "))}</div>
+      <div class="pr${deal ? " deal" : ""}"><b>${price(p)}</b>${deal ? `<s>${eur(p.was)}</s>` : ""}</div>
+      <div class="mt">${esc([p.size, p.ref].filter(Boolean).join(" · "))}</div>
+      ${p.off ? `<div class="tag" style="margin:8px 0 0">Not available</div>` : ""}
+      <div class="facts">
+        ${p.allergens ? `<div><b>Allergens</b><br>${rich(p.allergens)}</div>` : ""}
+        ${p.origin ? `<div><b>Origin</b><br>${esc(p.origin)}</div>` : ""}
+      </div>
+      ${p.url ? `<button class="link" data-url="${esc(p.url)}">View on tienda.mercadona.es ↗</button>` : ""}
+    </div>
+  </div>${(d.groups || []).length ? groups(d, "grid") : ""}`;
+}
+
+function render() {
+  const root = document.getElementById("root");
+  const d = data;
+  if (!d) return (root.innerHTML = "");
+  const kind = d.layout || "grid";
+  let html = kind === "product" ? product(d) : header(d) + (kind === "rows" ? `<div class="cols">${groups(d, kind)}</div>` : groups(d, kind));
+  const count = (d.groups || []).reduce((n, g) => n + (g.items || []).length, 0);
+  if (kind !== "product" && !count) html += `<div class="empty">${esc(d.empty || "No products.")}</div>`;
+  if (d.total_note && count) html += `<div class="foot">${esc(d.total_note)}</div>`;
+  root.innerHTML = html;
+}
+
+// ---------- host bridge: MCP Apps postMessage, or window.openai in ChatGPT ----------
+let id = 1;
+const waiting = new Map();
+const post = (m) => window.parent.postMessage(m, "*");
+const request = (method, params) =>
+  new Promise((resolve, reject) => {
+    const n = id++;
+    waiting.set(n, { resolve, reject });
+    post({ jsonrpc: "2.0", id: n, method, params });
+  });
+const notify = (method, params) => post({ jsonrpc: "2.0", method, params });
+
+function show(r) {
+  if (!r) return;
+  if (r.isError) data = null;
+  else data = r.structuredContent || (r.layout ? r : null);
+  open.clear();
+  render();
+}
+function theme(ctx) {
+  if (!ctx) return;
+  const root = document.documentElement;
+  if (ctx.theme) root.dataset.theme = ctx.theme;
+  const vars = ctx.styles && ctx.styles.variables;
+  if (vars) for (const [k, v] of Object.entries(vars)) if (v && k.startsWith("--")) root.style.setProperty(k, v);
+}
+
+window.addEventListener("message", (e) => {
+  if (e.source !== window.parent) return;
+  const m = e.data;
+  if (!m || m.jsonrpc !== "2.0") return;
+  if (m.id != null && !m.method) {
+    const w = waiting.get(m.id);
+    if (w) waiting.delete(m.id), m.error ? w.reject(m.error) : w.resolve(m.result);
+    return;
+  }
+  if (m.method === "ui/notifications/tool-result") show(m.params);
+  else if (m.method === "ui/notifications/host-context-changed") theme(m.params);
+  else if (m.id != null) post({ jsonrpc: "2.0", id: m.id, result: {} }); // ping, teardown
+});
+
+function openUrl(url) {
+  if (!url) return;
+  if (OA && OA.openExternal) OA.openExternal({ href: url });
+  else if (!OA) request("ui/open-link", { url }).catch(() => window.open(url, "_blank", "noopener"));
+  else window.open(url, "_blank", "noopener");
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-more],[data-photo],[data-url]");
+  if (!t) return;
+  if (t.dataset.more != null) {
+    open.add(Number(t.dataset.more));
+    return render();
+  }
+  if (t.dataset.photo) {
+    const big = document.querySelector(".tile.big");
+    if (big) big.innerHTML = `<img src="${esc(src(t.dataset.photo, 480))}" srcset="${esc(src(t.dataset.photo, 960))} 2x" alt="">`;
+    t.parentNode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === t));
+    return;
+  }
+  openUrl(t.dataset.url);
+});
+
+let lastH = -1;
+new ResizeObserver(() => {
+  const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+  if (h === lastH) return;
+  lastH = h;
+  if (OA) OA.notifyIntrinsicHeight && OA.notifyIntrinsicHeight(h);
+  else notify("ui/notifications/size-changed", { height: h });
+}).observe(document.documentElement);
+
+if (OA) {
+  theme({ theme: OA.theme });
+  if (OA.toolOutput) show({ structuredContent: OA.toolOutput });
+  window.addEventListener("openai:set_globals", (e) => {
+    const g = (e.detail && e.detail.globals) || {};
+    if (g.theme) theme({ theme: g.theme });
+    if (g.toolOutput) show({ structuredContent: g.toolOutput });
+  });
+} else {
+  request("ui/initialize", {
+    appInfo: { name: "mercadona-cards", version: "1.0.0" },
+    appCapabilities: {},
+    protocolVersion: "2026-01-26",
+  })
+    .then((r) => {
+      theme(r && r.hostContext);
+      notify("ui/notifications/initialized", {});
+    })
+    .catch(() => {});
+}
+</script>
+</body>
+</html>
