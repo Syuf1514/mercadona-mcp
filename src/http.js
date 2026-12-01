@@ -44,6 +44,10 @@ export async function serveHttp() {
       transport.close().catch(() => {});
       server.close().catch(() => {});
     });
+    // One line per call (method and tool or resource name, never arguments), for debugging clients.
+    for (const m of [].concat(req.body || [])) {
+      if (m && m.method) console.error(`mcp ${m.method}${m.params?.name ? ` ${m.params.name}` : ""}${m.params?.uri ? ` ${m.params.uri}` : ""}`);
+    }
     try {
       await server.connect(transport);
       await transport.handleRequest(req, res, req.body);

@@ -10,7 +10,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--m-fg:#f0efe9;--m-fg2:#a9a8a0;--m-fg3:#85847d;--m-line:#3a3a36;--m-card:#2a2a27;--m-hl:#1f3a2d;--m-accent:#52c48f;--m-deal:#ff8f80}}
 :root{--fg:var(--color-text-primary,var(--m-fg));--fg2:var(--color-text-secondary,var(--m-fg2));--fg3:var(--color-text-tertiary,var(--m-fg3));--line:var(--color-border-primary,var(--m-line));--card:var(--color-background-secondary,var(--m-card));--hl:var(--m-hl);--accent:var(--m-accent);--deal:var(--m-deal)}
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;background:transparent}
+html,body{margin:0;padding:0;background:transparent;overflow-x:hidden}
 body{color:var(--fg);font:14px/1.4 var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 a{color:inherit}
@@ -24,15 +24,14 @@ a{color:inherit}
 .note{font-size:12.5px;color:var(--fg2);background:var(--card);border-radius:8px;padding:7px 10px;margin:0 0 8px}
 .sec{display:flex;align-items:baseline;gap:8px;margin:14px 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg2)}
 .sec span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--fg3)}
-.cols{column-width:290px;column-gap:22px}
-.cols .grp{break-inside:auto}
-.cols .sec{break-after:avoid}
-.cols .grp:first-child .sec{margin-top:2px}
+.cols{display:grid;grid-template-columns:repeat(var(--ncol,1),minmax(0,1fr));gap:0 24px;align-items:start}
+.col > .grp:first-child .sec{margin-top:2px}
 .tile{display:block;background:#fff;border-radius:8px;overflow:hidden;position:relative;flex:none}
 .tile img{display:block;width:100%;height:100%;object-fit:contain}
 .tile.none{background:#ecebe6}
-.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 6px;margin:0 -6px;border-radius:8px;width:calc(100% + 12px);break-inside:avoid;position:relative}
-.row + .row::before{content:"";position:absolute;left:60px;right:6px;top:0;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 0;width:100%;break-inside:avoid;position:relative}
+.row + .row::before{content:"";position:absolute;left:54px;right:0;top:0;border-top:1px solid var(--line)}
+.row.hl{padding-left:6px;padding-right:6px;border-radius:8px}
 .row > span:nth-child(2){display:block;min-width:0}
 .row .tile{width:44px;height:44px;border:1px solid var(--line)}
 .row .nm{font-size:13.5px;display:block;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -128,16 +127,46 @@ function header(d) {
 function groups(d, kind) {
   const gs = (d.groups || []).filter((g) => g.items && g.items.length);
   const multi = gs.length > 1 || (gs[0] && gs[0].name);
+  if (kind === "rows") return gs.map((g) => ({ name: multi && g.name, items: g.items }));
   return gs
     .map((g, i) => {
-      const all = kind === "rows" || open.has(i) || g.items.length <= FIRST + 3;
+      const all = open.has(i) || g.items.length <= FIRST + 3;
       const shown = all ? g.items : g.items.slice(0, FIRST);
       const head = multi && g.name ? `<div class="sec">${esc(g.name)}<span>${g.items.length}</span></div>` : "";
-      if (kind === "rows") return `<div class="grp">${head}${shown.map(row).join("")}</div>`;
       const more = shown.length < g.items.length ? `<button class="more" data-more="${i}">Show all ${g.items.length}</button>` : "";
       return `${head}<div class="grid">${shown.map(card).join("")}</div>${more}`;
     })
     .join("");
+}
+
+// The cart and orders as one or two columns of shop sections. Columns are split in code (not CSS columns) so that
+// both come out about the same height and a section cut in two repeats its heading at the top of the second one.
+const twoCols = () => window.innerWidth >= 600;
+function rows(d) {
+  const gs = groups(d, "rows");
+  const sec = (g, cont) => (g.name ? `<div class="sec">${esc(g.name)}<span>${cont ? "continued" : g.items.length}</span></div>` : "");
+  const col = (parts) => `<div class="col">${parts.map(([g, items, cont]) => `<div class="grp">${sec(g, cont)}${items.map(row).join("")}</div>`).join("")}</div>`;
+  const total = gs.reduce((n, g) => n + g.items.length, 0);
+  if (!twoCols() || total < 5) return `<div class="cols">${col(gs.map((g) => [g, g.items]))}</div>`;
+  // weights: a row counts 1, a heading about half a row; try every split point and keep the most even one
+  const H = 0.6;
+  let best = null;
+  for (let gi = 0; gi < gs.length; gi++)
+    for (let k = 0; k < gs[gi].items.length; k++) {
+      // the left column gets groups before gi plus k rows of group gi
+      const before = gs.slice(0, gi), after = gs.slice(gi + 1), mid = k > 0;
+      const w = (list) => list.reduce((n, g) => n + g.items.length + (g.name ? H : 0), 0);
+      const left = w(before) + (mid ? k + (gs[gi].name ? H : 0) : 0);
+      const right = w(after) + (gs[gi].items.length - k) + (gs[gi].name ? H : 0);
+      if (!before.length && !mid) continue;
+      const cost = Math.abs(left - right) + (mid ? 0.9 : 0);
+      if (!best || cost < best.cost) best = { cost, gi, k };
+    }
+  if (!best) return `<div class="cols">${col(gs.map((g) => [g, g.items]))}</div>`;
+  const { gi, k } = best, g = gs[gi];
+  const L = gs.slice(0, gi).map((x) => [x, x.items]).concat(k ? [[g, g.items.slice(0, k)]] : []);
+  const R = [[g, g.items.slice(k), k > 0]].concat(gs.slice(gi + 1).map((x) => [x, x.items]));
+  return `<div class="cols" style="--ncol:2">${col(L)}${col(R)}</div>`;
 }
 function product(d) {
   const p = d.product || {};
@@ -167,7 +196,7 @@ function render() {
   const d = data;
   if (!d) return (root.innerHTML = "");
   const kind = d.layout || "grid";
-  let html = kind === "product" ? product(d) : header(d) + (kind === "rows" ? `<div class="cols">${groups(d, kind)}</div>` : groups(d, kind));
+  let html = kind === "product" ? product(d) : header(d) + (kind === "rows" ? rows(d) : groups(d, kind));
   const count = (d.groups || []).reduce((n, g) => n + (g.items || []).length, 0);
   if (kind !== "product" && !count) html += `<div class="empty">${esc(d.empty || "No products.")}</div>`;
   if (d.total_note && count) html += `<div class="foot">${esc(d.total_note)}</div>`;
@@ -193,12 +222,23 @@ function show(r) {
   open.clear();
   render();
 }
+// Same as the MCP Apps SDK's applyDocumentTheme/applyHostStyleVariables/applyHostFonts. color-scheme matters:
+// hosts may define their colors with light-dark(), which resolves by it.
 function theme(ctx) {
   if (!ctx) return;
   const root = document.documentElement;
-  if (ctx.theme) root.dataset.theme = ctx.theme;
-  const vars = ctx.styles && ctx.styles.variables;
-  if (vars) for (const [k, v] of Object.entries(vars)) if (v && k.startsWith("--")) root.style.setProperty(k, v);
+  if (ctx.theme === "light" || ctx.theme === "dark") {
+    root.dataset.theme = ctx.theme;
+    root.style.colorScheme = ctx.theme;
+  }
+  const st = ctx.styles || {};
+  if (st.variables) for (const [k, v] of Object.entries(st.variables)) if (v && k.startsWith("--")) root.style.setProperty(k, v);
+  if (st.css && st.css.fonts && !document.getElementById("host-fonts")) {
+    const el = document.createElement("style");
+    el.id = "host-fonts";
+    el.textContent = st.css.fonts;
+    document.head.appendChild(el);
+  }
 }
 
 window.addEventListener("message", (e) => {
@@ -235,6 +275,12 @@ document.addEventListener("click", (e) => {
     return;
   }
   openUrl(t.dataset.url);
+});
+
+let lastCols = twoCols();
+window.addEventListener("resize", () => {
+  if (twoCols() !== lastCols && data && data.layout === "rows") render();
+  lastCols = twoCols();
 });
 
 let lastH = -1;

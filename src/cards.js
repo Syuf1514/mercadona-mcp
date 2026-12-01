@@ -7,6 +7,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SECTION_ORDER } from "./format.js";
 
 const HTML = fs.readFileSync(new URL("./cards.html", import.meta.url), "utf8");
@@ -34,6 +35,14 @@ export function registerCards(server) {
     CARDS_URI,
     { title: "Mercadona product cards", description: "Photos, prices and totals for products, the cart and orders.", mimeType: MIME, _meta: RESOURCE_META },
     async () => ({ contents: [{ uri: CARDS_URI, mimeType: MIME, text: HTML, _meta: RESOURCE_META }] })
+  );
+  // Clients keep the tool list they fetched when they connected, so after an update they may still ask for an older
+  // page's URI. Serve the current page under any version instead of failing (Claude shows "Unable to reach" then).
+  server.registerResource(
+    "mercadona-cards-any-version",
+    new ResourceTemplate("ui://mercadona/cards-{version}.html", { list: undefined }),
+    { title: "Mercadona product cards (any version)", mimeType: MIME, _meta: RESOURCE_META },
+    async (uri) => ({ contents: [{ uri: uri.href, mimeType: MIME, text: HTML, _meta: RESOURCE_META }] })
   );
 }
 
