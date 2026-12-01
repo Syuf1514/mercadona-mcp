@@ -6,6 +6,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from "@modelcontextprotocol/sdk/server/auth/router.js";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import { buildServer } from "./server.js";
+import { LIVE_JS, LIVE_PATH } from "./cards.js";
 import { createOAuthProvider, hasOwnerPassphrase } from "./oauth.js";
 
 export async function serveHttp() {
@@ -23,6 +24,12 @@ export async function serveHttp() {
   app.disable("x-powered-by");
 
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
+  // The product cards' current styles and code (see cards.js). Public, like the code on GitHub; revalidated on
+  // every display (ETag), so design changes show without apps reconnecting.
+  app.get(LIVE_PATH, (_req, res) => {
+    console.error("cards live.js");
+    res.set({ "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache", "cross-origin-resource-policy": "cross-origin" }).send(LIVE_JS);
+  });
   app.use(
     mcpAuthRouter({
       provider,

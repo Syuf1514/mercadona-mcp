@@ -37,7 +37,9 @@ This is unofficial and uses undocumented endpoints, so Mercadona can change them
 - **The cart and orders:** a two-column list grouped by shop section, with a highlight on what the last request changed and the total.
 - **A product page:** photos, price, allergens and similar products.
 
-The view has no buttons that change anything: you still ask the agent, and the agent still does the talking. Its text results carry the same data without image links, which keeps them short. In clients without MCP Apps, such as Claude Code, you get the text only. `test/cards-harness.mjs` previews the cards locally.
+The view has no buttons that change anything: you still ask the agent, and the agent still does the talking. Its text results carry the same data without image links, which keeps them short. In clients without MCP Apps you get the text only. `test/cards-harness.mjs` previews the cards locally.
+
+Apps download the view once and may keep that copy for a long time. In remote mode the view therefore loads its current styles and code from the server (`/cards/live.js`) every time it's shown, so design changes reach every app right away; if that fails, it uses the copy built into the view. Locally (stdio) the built-in copy is always used.
 
 ## Tested
 

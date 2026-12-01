@@ -4,15 +4,58 @@
 //
 // Tools return `withCards(data, cards)`: the model gets `data` as text (without image URLs), the view gets `cards`
 // as structuredContent. Image URLs are shortened to "<hash>.<ext>" there to keep the payload small.
+//
+// Live code (remote mode): apps download the page once and keep it, sometimes for good (the Claude desktop app does).
+// So in remote mode the page is a loader: it pulls the current styles and code from <MCP_PUBLIC_URL>/cards/live.js
+// on every display, and only falls back to the copy built into the page when that fails. Design changes then reach
+// every app on the next display. Locally (stdio) there is no web server, so the built-in copy is used.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SECTION_ORDER } from "./format.js";
 
-const HTML = fs.readFileSync(new URL("./cards.html", import.meta.url), "utf8");
+const SOURCE = fs.readFileSync(new URL("./cards.html", import.meta.url), "utf8");
 const MIME = "text/html;profile=mcp-app";
 const IMG_ORIGIN = "https://prod-mercadona.imgix.net";
+const PUBLIC = process.env.MCP_PUBLIC_URL ? new URL(process.env.MCP_PUBLIC_URL).origin : null;
+export const LIVE_PATH = "/cards/live.js";
+
+const STYLE_RE = /<style>([\s\S]*?)<\/style>/;
+const SCRIPT_RE = /<script>\s*"use strict";([\s\S]*?)<\/script>/;
+const CSS = SOURCE.match(STYLE_RE)[1];
+const CODE = SOURCE.match(SCRIPT_RE)[1];
+
+/** The current styles and code, served at LIVE_PATH. Runs once per page: whichever of it and the built-in copy comes first. */
+export const LIVE_JS = `(function () {
+"use strict";
+if (window.__cardsBooted) return;
+window.__cardsBooted = "live";
+document.getElementById("cards-css").textContent = ${JSON.stringify(CSS)};
+${CODE}
+})();
+`;
+
+// The page: built-in styles and code, wrapped so they only run when the live copy can't be loaded.
+const BOOT = `(function () {
+"use strict";
+function boot() {
+  if (window.__cardsBooted) return;
+  window.__cardsBooted = "builtin";
+${CODE}
+}
+${
+  PUBLIC
+    ? `var s = document.createElement("script");
+s.src = ${JSON.stringify(PUBLIC + LIVE_PATH)};
+s.onerror = boot;
+setTimeout(boot, 2500);
+document.head.appendChild(s);`
+    : "boot();"
+}
+})();`;
+const HTML = SOURCE.replace(STYLE_RE, () => `<style id="cards-css">${CSS}</style>`).replace(SCRIPT_RE, () => `<script>${BOOT}</script>`);
+const SCRIPT_DOMAINS = PUBLIC ? [IMG_ORIGIN, PUBLIC] : [IMG_ORIGIN];
 
 // Hosts cache views by URI, so the URI carries a hash of the page and changes with it.
 export const CARDS_URI = `ui://mercadona/cards-${crypto.createHash("sha256").update(HTML).digest("hex").slice(0, 10)}.html`;
@@ -21,8 +64,8 @@ export const CARDS_URI = `ui://mercadona/cards-${crypto.createHash("sha256").upd
 export const CARDS_META = { ui: { resourceUri: CARDS_URI }, "openai/outputTemplate": CARDS_URI, "openai/widgetAccessible": false };
 
 const RESOURCE_META = {
-  ui: { csp: { resourceDomains: [IMG_ORIGIN], connectDomains: [] }, prefersBorder: true },
-  "openai/widgetCSP": { resource_domains: [IMG_ORIGIN], connect_domains: [] },
+  ui: { csp: { resourceDomains: SCRIPT_DOMAINS, connectDomains: [] }, prefersBorder: true },
+  "openai/widgetCSP": { resource_domains: SCRIPT_DOMAINS, connect_domains: [] },
   "openai/widgetPrefersBorder": true,
   "openai/widgetDescription":
     "Shows the products from this result as photo cards with prices (cart and orders grouped by shop section, with totals). " +

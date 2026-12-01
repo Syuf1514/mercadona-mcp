@@ -297,7 +297,7 @@ new ResizeObserver(() => {
 // though it also provides its older window.openai bridge. Use that bridge as well when present.
 let bridged = false;
 request("ui/initialize", {
-  appInfo: { name: "mercadona-cards", version: "1.0.0" },
+  appInfo: { name: "mercadona-cards", version: `1.0.0+${window.__cardsBooted || "page"}` },
   appCapabilities: {},
   protocolVersion: "2026-01-26",
 })
