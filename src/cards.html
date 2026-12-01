@@ -84,7 +84,7 @@ a{color:inherit}
 "use strict";
 const IMG = "https://prod-mercadona.imgix.net/images/";
 const FIRST = 12;
-const OA = window.openai;
+const OA = window.openai; // ChatGPT's own bridge, next to MCP Apps
 let data = null;
 const open = new Set();
 
@@ -258,8 +258,8 @@ window.addEventListener("message", (e) => {
 
 function openUrl(url) {
   if (!url) return;
-  if (OA && OA.openExternal) OA.openExternal({ href: url });
-  else if (!OA) request("ui/open-link", { url }).catch(() => window.open(url, "_blank", "noopener"));
+  if (bridged) request("ui/open-link", { url }).catch(() => window.open(url, "_blank", "noopener"));
+  else if (OA && OA.openExternal) OA.openExternal({ href: url });
   else window.open(url, "_blank", "noopener");
 }
 document.addEventListener("click", (e) => {
@@ -289,29 +289,32 @@ new ResizeObserver(() => {
   const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
   if (h === lastH) return;
   lastH = h;
-  if (OA) OA.notifyIntrinsicHeight && OA.notifyIntrinsicHeight(h);
-  else notify("ui/notifications/size-changed", { height: h });
+  notify("ui/notifications/size-changed", { height: h });
+  if (OA && OA.notifyIntrinsicHeight) OA.notifyIntrinsicHeight(h);
 }).observe(document.documentElement);
 
+// Always do the MCP Apps handshake: ChatGPT runs MCP Apps pages too and waits for it ("timed out" otherwise), even
+// though it also provides its older window.openai bridge. Use that bridge as well when present.
+let bridged = false;
+request("ui/initialize", {
+  appInfo: { name: "mercadona-cards", version: "1.0.0" },
+  appCapabilities: {},
+  protocolVersion: "2026-01-26",
+})
+  .then((r) => {
+    bridged = true;
+    theme(r && r.hostContext);
+    notify("ui/notifications/initialized", {});
+  })
+  .catch(() => {});
 if (OA) {
   theme({ theme: OA.theme });
-  if (OA.toolOutput) show({ structuredContent: OA.toolOutput });
+  if (OA.toolOutput && !data) show({ structuredContent: OA.toolOutput });
   window.addEventListener("openai:set_globals", (e) => {
     const g = (e.detail && e.detail.globals) || {};
     if (g.theme) theme({ theme: g.theme });
     if (g.toolOutput) show({ structuredContent: g.toolOutput });
   });
-} else {
-  request("ui/initialize", {
-    appInfo: { name: "mercadona-cards", version: "1.0.0" },
-    appCapabilities: {},
-    protocolVersion: "2026-01-26",
-  })
-    .then((r) => {
-      theme(r && r.hostContext);
-      notify("ui/notifications/initialized", {});
-    })
-    .catch(() => {});
 }
 </script>
 </body>
