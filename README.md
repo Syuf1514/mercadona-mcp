@@ -112,3 +112,7 @@ Override the location with `MERCADONA_MCP_HOME`.
 - Nutrition and allergen filters over `get_product`.
 - "Running low" predictions from `purchase_history` intervals.
 - The same pattern (read the SPA bundle, call its JSON API, log in through a real browser) works for most shops, e.g. Carrefour, DIA, Alcampo or Amazon. Only the endpoint map changes.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Mercadona is a trademark of Mercadona S.A.; this project is not affiliated with it.
