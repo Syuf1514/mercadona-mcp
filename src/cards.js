@@ -21,9 +21,9 @@ export const CARDS_URI = `ui://mercadona/cards-${crypto.createHash("sha256").upd
 export const CARDS_META = { ui: { resourceUri: CARDS_URI }, "openai/outputTemplate": CARDS_URI, "openai/widgetAccessible": false };
 
 const RESOURCE_META = {
-  ui: { csp: { resourceDomains: [IMG_ORIGIN], connectDomains: [] }, prefersBorder: false },
+  ui: { csp: { resourceDomains: [IMG_ORIGIN], connectDomains: [] }, prefersBorder: true },
   "openai/widgetCSP": { resource_domains: [IMG_ORIGIN], connect_domains: [] },
-  "openai/widgetPrefersBorder": false,
+  "openai/widgetPrefersBorder": true,
   "openai/widgetDescription":
     "Shows the products from this result as photo cards with prices (cart and orders grouped by shop section, with totals). " +
     "The user can see them, so don't repeat every item in text: summarize and point out what matters.",
