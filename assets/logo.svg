@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="t">
+  <title id="t">mercadona-mcp: a grocery basket in a chat bubble (unofficial, not the Mercadona logo)</title>
+  <!-- chat bubble -->
+  <path d="M24 14h80a14 14 0 0 1 14 14v56a14 14 0 0 1-14 14H58l-22 18v-18H24a14 14 0 0 1-14-14V28a14 14 0 0 1 14-14z" fill="#1f6f4a"/>
+  <!-- produce peeking out of the basket -->
+  <circle cx="50" cy="46" r="10" fill="#f2a541"/>
+  <path d="M50 36c1-5 5-8 9-8-1 5-4 8-9 8z" fill="#8fd16a"/>
+  <circle cx="72" cy="44" r="9" fill="#e5533d"/>
+  <path d="M84 32c6 2 8 9 5 18l-9-2c-1-7 0-12 4-16z" fill="#8fd16a"/>
+  <!-- basket -->
+  <path d="M30 54h68l-7 30a6 6 0 0 1-6 5H43a6 6 0 0 1-6-5z" fill="#fdf6e9"/>
+  <path d="M30 54h68" stroke="#fdf6e9" stroke-width="6" stroke-linecap="round"/>
+  <path d="M50 62v20M64 62v20M78 62v20" stroke="#1f6f4a" stroke-width="4" stroke-linecap="round"/>
+</svg>

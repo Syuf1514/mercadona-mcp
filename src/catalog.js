@@ -11,7 +11,7 @@ const TTL_MS = 12 * 60 * 60 * 1000;
 const mem = new Map(); // key -> index
 
 function cacheFile(key) {
-  return path.join(HOME, `catalog-${key}.json`);
+  return path.join(HOME, `catalog-v2-${key}.json`);
 }
 
 export function normalize(s) {

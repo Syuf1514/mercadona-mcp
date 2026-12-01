@@ -108,15 +108,20 @@ async function orderLines(orderId) {
 
 // ---------- server ----------
 
-export function buildServer() {
+export function buildServer({ remote = false } = {}) {
   const server = new McpServer(
     { name: "mercadona", version: "0.1.0" },
     {
       instructions:
         "Tools for the Mercadona online supermarket (tienda.mercadona.es, Spain). Product names are in Spanish, so search in Spanish " +
         "(e.g. 'leche', 'huevos', 'pechuga pollo'). Prices are EUR. Catalog and prices depend on the delivery postal code (set_postal_code). " +
-        "Account tools (cart, orders, lists) need a login: call mercadona_status first; if not logged in, call mercadona_login, which opens a browser " +
-        "window for the user to sign in themselves. These tools never place or pay for orders: when the basket is ready, tell the user to review it " +
+        (remote
+          ? "Account tools (cart, orders, lists) need the server's Mercadona session: if mercadona_status says not logged in, the owner must log in on the server machine (`mercadona-mcp login` or import-session). "
+          : "Account tools (cart, orders, lists) need a login: call mercadona_status first; if not logged in, call mercadona_login, which opens a browser " +
+            "window for the user to sign in themselves. ") +
+        "Products, cart lines and order lines carry a `thumbnail` photo URL (get_product also has larger `photos`): when you show products, " +
+        "include the photo as a markdown image, e.g. ![name](thumbnail), and the price, so the chat reads like the shop. " +
+        "These tools never place or pay for orders: when the basket is ready, tell the user to review it " +
         "and check out at https://tienda.mercadona.es. Before changing the cart in bulk, briefly tell the user what you will add.",
     }
   );
@@ -154,7 +159,7 @@ export function buildServer() {
     })
   );
 
-  server.registerTool(
+  if (!remote) server.registerTool(
     "mercadona_login",
     {
       title: "Log in (opens browser)",
@@ -273,7 +278,7 @@ export function buildServer() {
     {
       title: "Product details",
       description: "Full details for a product: price, size, ingredients, allergens, origin, storage. Optionally similar products.",
-      inputSchema: { product_id: z.string(), include_similar: z.boolean().default(false) },
+      inputSchema: { product_id: z.union([z.string(), z.number()]).transform(String), include_similar: z.boolean().default(false) },
       annotations: READ,
     },
     wrap(async ({ product_id, include_similar }) => {
@@ -410,6 +415,7 @@ export function buildServer() {
           s.total_quantity += q;
           s.last_bought ??= co.delivery_date;
           s.last_unit_price ??= l.unit_price;
+          s.thumbnail ??= l.thumbnail;
           stats.set(l.product_id, s);
         }
       }

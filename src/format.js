@@ -10,6 +10,8 @@ export function compactPrice(pi = {}) {
     previous_price: pi.price_decreased && pi.previous_unit_price ? String(pi.previous_unit_price).trim() : undefined,
     sold_by_weight: pi.selling_method && pi.selling_method !== 0 ? true : undefined,
     approx_size: pi.approx_size || undefined,
+    min_quantity: pi.min_bunch_amount && pi.min_bunch_amount !== 1 ? pi.min_bunch_amount : undefined,
+    step: pi.increment_bunch_amount && pi.increment_bunch_amount !== 1 ? pi.increment_bunch_amount : undefined,
 
     is_new: pi.is_new || undefined,
   };
@@ -29,6 +31,7 @@ export function compactProduct(p) {
     limit: p.limit && p.limit < 999 ? p.limit : undefined,
     age_check: p.badges?.requires_age_check || undefined,
     url: p.share_url || (p.id && p.slug ? `https://tienda.mercadona.es/product/${p.id}/${p.slug}` : undefined),
+    thumbnail: p.thumbnail || undefined,
 
   });
 }
@@ -69,6 +72,9 @@ export function compactCart(cart) {
       line_total: unit ? (unit * l.quantity).toFixed(2) : undefined,
       sold_by_weight: prod?.sold_by_weight,
       unavailable: l.product?.published === false || undefined,
+      size: prod?.size,
+      reference_price: prod?.reference_price,
+      thumbnail: prod?.thumbnail,
     });
   });
   const estimated = lines.reduce((s, l) => s + Number(l.line_total || 0), 0);
@@ -125,6 +131,7 @@ export function compactOrderLine(l) {
     result: l.preparation_result ?? undefined,
     paid: l.total_prepared_price ?? undefined,
     unit_price: l.original_price_instructions?.unit_price ?? prod?.price,
+    thumbnail: prod?.thumbnail,
   });
 }
 
@@ -149,3 +156,4 @@ export function dropEmpty(o) {
   for (const k of Object.keys(o)) if (o[k] === undefined || o[k] === null || (Array.isArray(o[k]) && !o[k].length)) delete o[k];
   return o;
 }
+

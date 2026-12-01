@@ -11,6 +11,35 @@ async function main() {
       await serveStdio();
       return;
     }
+    case "http": {
+      const { serveHttp } = await import("./http.js");
+      await serveHttp();
+      return;
+    }
+    case "set-passphrase": {
+      const { setOwnerPassphrase } = await import("./oauth.js");
+      const crypto = await import("node:crypto");
+      let pass = rest.join(" ");
+      if (pass === "-") {
+        // read from stdin so the passphrase never appears in a process list or shell history
+        pass = (await new Promise((r) => {
+          let d = "";
+          process.stdin.on("data", (c) => (d += c)).on("end", () => r(d));
+        })).trim();
+      } else if (!pass) {
+        pass = crypto.randomBytes(18).toString("base64url");
+        console.log(`Generated passphrase (save it in your password manager): ${pass}`);
+      }
+      setOwnerPassphrase(pass);
+      console.log("Owner passphrase saved.");
+      return;
+    }
+    case "revoke-tokens": {
+      const { revokeAllTokens } = await import("./oauth.js");
+      revokeAllTokens();
+      console.log("All remote access tokens revoked; connected apps must sign in again.");
+      return;
+    }
     case "login": {
       const { interactiveLogin } = await import("./login.js");
       await interactiveLogin();
@@ -46,7 +75,7 @@ async function main() {
       return;
     }
     default:
-      console.log(`Usage: mercadona-mcp [serve|login|import-session <json>|logout|postal-code <cp>|status]`);
+      console.log(`Usage: mercadona-mcp [serve|http|set-passphrase [pass]|revoke-tokens|login|import-session <json>|logout|postal-code <cp>|status]`);
       process.exitCode = 1;
   }
 }

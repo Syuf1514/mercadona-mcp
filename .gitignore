@@ -1,1 +1,4 @@
 node_modules/
+.claude/
+deploy/remote.env
+.DS_Store

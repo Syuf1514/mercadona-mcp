@@ -1,4 +1,8 @@
+<p align="center"><img src="assets/logo.svg" width="96" alt=""></p>
+
 # mercadona-mcp
+
+> **Unofficial.** Not made, endorsed or supported by Mercadona. It uses the web shop's undocumented API, which can change or stop working at any time. Use it with your own account, at your own pace.
 
 An MCP server that lets Claude (or any MCP-capable agent) use **tienda.mercadona.es**: search the catalog, read your orders and purchase history, and fill your cart. **It never checks out or pays.** You place the order yourself on the website.
 
@@ -27,6 +31,8 @@ This is unofficial and uses undocumented endpoints, so Mercadona can change them
 **Lists and delivery:** `list_shopping_lists`, `get_shopping_list`, `create_shopping_list`, `update_shopping_list`, `delete_shopping_list` (needs `confirm: true`), `list_addresses`, `delivery_slots`
 
 **Prompt:** `weekly_basket` rebuilds your usual shop from history, asks for your OK, then fills the cart.
+
+**Photos:** products, cart lines, order lines, history rows and regulars include a `thumbnail` URL, and `get_product` adds larger `photos`. The server tells the agent to show them as markdown images, so the agent's own replies work as the shop's product list.
 
 ## Tested
 
@@ -57,9 +63,47 @@ You can also log in from chat: ask the agent to call `mercadona_login`.
 
 **Fallback login:** if the automated Chrome window gives you trouble (Google sign-in sometimes refuses automated browsers), log in to tienda.mercadona.es in your normal browser. Then run `localStorage.getItem('MO-user')` in the DevTools console and pass the result to `node src/cli.js import-session '<json>'` (or the `mercadona_import_session` tool).
 
+## Remote mode (Claude on iPad/web, ChatGPT)
+
+The Claude apps and ChatGPT can't start a program on your computer. They connect to MCP servers by URL instead, so `http` mode serves the same tools over Streamable HTTP at `/mcp`, with a built-in single-owner OAuth server in front:
+
+- **Discovery and registration are automatic.** The apps find the OAuth endpoints and register themselves (dynamic client registration). Only redirect URIs on `claude.ai`, `claude.com`, `chatgpt.com`, `chat.openai.com` and localhost are accepted; override with `MCP_ALLOWED_REDIRECT_HOSTS`.
+- **The owner approves each app once** by typing the passphrase on the sign-in page. Five wrong tries lock the page for 15 minutes.
+- **Tokens:** access tokens last 24 h, refresh tokens 90 days and rotate on use. Both are stored only as SHA-256 hashes in `oauth.json`.
+- **Not available remotely:** `mercadona_login` (it needs a desktop). Log in on the server with `import-session`.
+
+```bash
+node src/cli.js set-passphrase            # generates one and prints it; or pass your own (12+ chars)
+MCP_PUBLIC_URL=https://mcp.example.com PORT=8787 node src/cli.js http   # listens on 127.0.0.1 only
+node src/cli.js revoke-tokens             # sign every connected app out
+```
+
+`deploy/remote.sh` sets this up on a Debian server that already runs Caddy: a sandboxed systemd service, a dedicated system user, and the Caddy site. It reads `MCP_HOST` and `SSH_HOST` from `deploy/remote.env` (gitignored); run it without `--apply` first to see what it would change.
+
+Put a TLS reverse proxy in front (Caddy: `mcp.example.com { reverse_proxy 127.0.0.1:8787 }`). Then add `https://mcp.example.com/mcp` as a custom connector in Claude (Settings → Connectors) or ChatGPT (custom MCP server). `test/http-flow.mjs` checks the whole OAuth and MCP flow against a running instance.
+
+## Using it yourself (or sharing with a friend)
+
+Each running server belongs to **one Mercadona account**: it holds that account's session, and everyone who connects to it shares the same cart and orders. So don't hand out access to yours. Instead, each person runs their own copy:
+
+| Setup | Works with | Effort | Notes |
+|---|---|---|---|
+| **On your computer** (`npm install`, `login`, add to the app) | Claude Desktop, Claude Code, other local MCP clients | Low | No server, no domain. Only while that computer is on. |
+| **Your computer + a tunnel** (e.g. Cloudflare Tunnel or ngrok) to `http` mode | ChatGPT, Claude on the web or phone | Medium | Set a passphrase and `MCP_PUBLIC_URL` to the tunnel's https URL. Only while that computer is awake. |
+| **Your own small server** (`http` mode behind Caddy, see `deploy/remote.sh`) | Everything, from any device | Higher | Needs a Linux box and a domain. Always on. Log in on your computer, then copy the session over (`--with-session`). |
+
+ChatGPT only connects to servers at a public https URL, so it needs one of the last two.
+
 ## Files
 
-`~/.mercadona-mcp/` holds `config.json` (postal code and warehouse), `session.json` (token, mode 600), `catalog-*.json` (search index), and `chrome-profile/` (the login browser profile). Override the location with `MERCADONA_MCP_HOME`.
+`~/.mercadona-mcp/` holds:
+- `config.json`: postal code and warehouse.
+- `session.json`: the Mercadona token (mode 600).
+- `catalog-*.json`: the search index.
+- `chrome-profile/`: the login browser profile.
+- `owner.json` and `oauth.json`: remote mode only (passphrase hash, app registrations, token hashes).
+
+Override the location with `MERCADONA_MCP_HOME`.
 
 ## Ideas for more
 
