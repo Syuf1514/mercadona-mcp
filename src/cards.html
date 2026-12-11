@@ -225,6 +225,7 @@ function show(r) {
   else data = r.structuredContent || (r.layout ? r : null);
   open.clear();
   render();
+  reportSize();
 }
 // Same as the MCP Apps SDK's applyDocumentTheme/applyHostStyleVariables/applyHostFonts. color-scheme matters:
 // hosts may define their colors with light-dark(), which resolves by it.
@@ -270,7 +271,8 @@ document.addEventListener("click", (e) => {
   if (!t) return;
   if (t.dataset.more != null) {
     open.add(Number(t.dataset.more));
-    return render();
+    render();
+    return reportSize();
   }
   if (t.dataset.photo) {
     const big = document.querySelector(".tile.big");
@@ -287,14 +289,17 @@ window.addEventListener("resize", () => {
   lastCols = twoCols();
 });
 
+// Report the height right after drawing as well: a ResizeObserver only fires when the frame is painted, and browsers
+// skip painting tiny or off-screen frames, so the host would never learn the height and show a blank strip.
 let lastH = -1;
-new ResizeObserver(() => {
+function reportSize() {
   const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
   if (h === lastH) return;
   lastH = h;
   notify("ui/notifications/size-changed", { height: h });
   if (OA && OA.notifyIntrinsicHeight) OA.notifyIntrinsicHeight(h);
-}).observe(document.documentElement);
+}
+new ResizeObserver(reportSize).observe(document.documentElement);
 
 // Always do the MCP Apps handshake: ChatGPT runs MCP Apps pages too and waits for it ("timed out" otherwise), even
 // though it also provides its older window.openai bridge. Use that bridge as well when present.
